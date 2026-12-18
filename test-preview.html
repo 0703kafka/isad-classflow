@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>A1 名单导入健壮性 · 预览高亮验证</title>
+<style>
+  body{font-family:"Microsoft YaHei UI",sans-serif;margin:24px;color:#222;background:#fff}
+  h1{font-size:18px}
+  p.note{font-size:13px;color:#555}
+  table{border-collapse:collapse;margin-top:10px;font-size:13px;min-width:520px}
+  th,td{border:1px solid #d3d1c7;padding:6px 10px;text-align:left}
+  th{background:#f1efe8}
+  select{font-size:12px}
+  .cf-preview-head{font-size:13px;margin:8px 0;color:#333}
+  .cf-btn{margin-top:12px;padding:6px 16px;font-size:13px;cursor:pointer}
+  .box{border:1px solid #bbb;border-radius:8px;padding:16px;margin-top:12px}
+</style>
+</head>
+<body>
+<h1>A1 名单导入健壮性 · 预览高亮实测</h1>
+<p class="note">测试数据为虚构：第 3 行专业为空（标黄并补「未填写」）、第 4 行学号 123 非法（标红并提示行号）、第 5 行学号与第 2 行重复（标红）。</p>
+<input type="radio" name="cfMode" value="replace" checked> 覆盖导入
+<input type="radio" name="cfMode" value="append"> 追加导入
+<div class="box"><div id="cfPreview" hidden></div></div>
+<pre id="err" style="color:#A32D2D;font-size:12px"></pre>
+<script src="classflow.js"></script>
+<script>
+window.addEventListener("error", function(e){
+  document.getElementById("err").textContent += "运行错误：" + e.message + "\n";
+});
+window.addEventListener("load", function(){
+  try{
+    var text = "学号,姓名,专业\n" +
+      "20240001,甲,信息资源管理\n" +
+      "20240002,乙,\n" +
+      "123,丙,档案学\n" +
+      "20240001,丁,图书馆学\n" +
+      "20240005,戊,信息资源管理";
+    var parsed = window.ClassFlow.parseText(text);
+    window.ClassFlow.renderPreview(parsed);
+    document.title = "A1-OK";
+  }catch(e){
+    document.getElementById("err").textContent += "调用失败：" + e.message;
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>A4 答题统计增强 · 实测</title>
+<style>
+  body{font-family:"Microsoft YaHei UI",sans-serif;margin:24px;color:#222;background:#fff}
+  .cf-modal-title{font-size:18px;font-weight:600;display:block;margin-bottom:8px}
+  .cf-sub{font-size:13px;color:#444}
+  table{border-collapse:collapse;margin-top:10px;min-width:560px;font-size:13px}
+  th,td{border:1px solid #c9c9c9;padding:6px 10px;text-align:left}
+  th{background:#f1efe8}
+  .cf-btn{margin:10px 10px 0 0;padding:6px 16px;font-size:13px;cursor:pointer}
+  .cf-empty{padding:12px;border:1px dashed #aaa;border-radius:6px;color:#555;font-size:13px}
+  select{font-size:13px}
+  .note{font-size:13px;color:#555}
+</style>
+</head>
+<body>
+<p class="note">A4 实测页：云端接口为本地 mock，不发起任何真实网络写入。场景由地址栏 hash 决定：#stats 五选项统计，#empty 无作答空状态。</p>
+<pre id="err" style="color:#A32D2D;font-size:12px"></pre>
+<script>
+/* 本地 mock：只提供只读数据，替代云端 SDK */
+window.__answers = [];
+window.ClassFlowCloud = {
+  config: {defaultRoom: "ISAD"},
+  getIdentity: function(){ return null; },
+  fetchAnswers: function(){ return Promise.resolve(window.__answers); },
+  fetchQuestions: function(){
+    return Promise.resolve([{
+      id: 12,
+      stem: "需求分析阶段的核心产出是什么？",
+      options: JSON.stringify(["需求规格说明书", "项目计划", "测试报告", "用户手册", "会议纪要"])
+    }]);
+  }
+};
+</script>
+<script src="classflow.js"></script>
+<script>
+window.addEventListener("error", function(e){
+  document.getElementById("err").textContent += "运行错误：" + e.message + "\n";
+});
+window.addEventListener("load", function(){
+  var scene = location.hash.replace("#", "") || "stats";
+  try{
+    if(scene === "empty"){
+      window.__answers = [];
+      window.ClassFlow.showStats(13);
+    }else{
+      /* 虚构作答：A 1 份、B 2 份、C 1 份、D 0 份、E 2 份，正确答案 E */
+      window.__answers = [
+        {id:1, choice:0, display_name:"同学1"},
+        {id:2, choice:1, display_name:"同学2"},
+        {id:3, choice:1, display_name:"同学3"},
+        {id:4, choice:2, display_name:"同学4"},
+        {id:5, choice:4, display_name:"同学5"},
+        {id:6, choice:4, display_name:"同学6"}
+      ];
+      localStorage.setItem("isad_classflow_answer_key_v1", JSON.stringify({"12": 4}));
+      window.ClassFlow.showStats(12);
+    }
+  }catch(e){
+    document.getElementById("err").textContent += "调用失败：" + e.message;
+  }
+});
+</script>
+</body>
+</html>

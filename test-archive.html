@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>A5 课堂数据归档 · 实测</title>
+<style>
+  body{font-family:"Microsoft YaHei UI",sans-serif;margin:24px;color:#222;background:#fff}
+  .cf-modal-title{font-size:18px;font-weight:600;display:block;margin-bottom:8px}
+  .cf-sub{font-size:13px;color:#444;line-height:1.7}
+  table{border-collapse:collapse;margin:10px 0;min-width:600px;font-size:13px}
+  th,td{border:1px solid #c9c9c9;padding:6px 10px;text-align:left}
+  th{background:#f1efe8}
+  .cf-btn{margin:10px 10px 0 0;padding:6px 16px;font-size:13px;cursor:pointer}
+  input{font-size:13px;padding:4px 8px}
+</style>
+</head>
+<body>
+<p class="cf-sub">A5 归档弹层实测：仅渲染界面与文件清单，不触发目录选择器，不写入任何线上数据。</p>
+<pre id="err" style="color:#A32D2D;font-size:12px"></pre>
+<script>
+window.ClassFlowCloud = {
+  config: {defaultRoom: "ISAD"},
+  getIdentity: function(){ return null; }
+};
+</script>
+<script src="classflow.js"></script>
+<script>
+window.addEventListener("error", function(e){
+  document.getElementById("err").textContent += "运行错误：" + e.message + "\n";
+});
+window.addEventListener("load", function(){
+  try{
+    var roster = window.ClassFlow.getRoster();
+    roster.学生.push(
+      {序号:1, 学号:"20240001", 姓名:"甲", 专业:"信息资源管理", 状态:"正常", 备注:""},
+      {序号:2, 学号:"20240002", 姓名:"乙", 专业:"未填写", 状态:"缺勤", 备注:"虚构数据"}
+    );
+    window.ClassFlow.openArchiveModal();
+  }catch(e){
+    document.getElementById("err").textContent += "调用失败：" + e.message;
+  }
+});
+</script>
+</body>
+</html>
