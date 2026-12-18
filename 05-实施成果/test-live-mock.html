@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A4 云端全链路 mock 实测</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:"Microsoft YaHei UI","Microsoft YaHei",sans-serif;margin:0;background:#f6f5f1;color:#222;font-size:14px}
+  body.cf-lock{overflow:hidden}
+  header{padding:16px 24px;background:#fff;border-bottom:1px solid #e2e0d8}
+  header h1{font-size:18px;margin:0 0 6px}
+  header p{margin:0;font-size:12.5px;color:#555;line-height:1.7}
+  main{max-width:980px;margin:0 auto;padding:18px 24px 90px}
+  .mock-card{background:#fff;border:1px solid #e2e0d8;border-radius:10px;padding:14px 16px;margin-bottom:14px}
+  .mock-card h2{font-size:14px;margin:0 0 8px}
+  .mock-card p{font-size:12.5px;color:#555;line-height:1.7;margin:4px 0}
+  #mockLog{font-size:12.5px;line-height:1.8}
+  #mockLog .pass{color:#1a7f4b;font-weight:600}
+  #mockLog .fail{color:#A32D2D;font-weight:600}
+  #mockLog ul{margin:4px 0 8px;padding-left:18px}
+  code{background:#f1efe8;padding:1px 5px;border-radius:4px;font-size:12px}
+  .mock-btn{padding:8px 14px;border:1px solid #2f6f5e;border-radius:6px;background:#2f6f5e;color:#fff;font-size:13px;cursor:pointer}
+  .mock-btn[disabled]{opacity:.5;cursor:default}
+
+  /* ClassFlow 页面内组件（自包含样式，等价于 style.css 的 ClassFlow 段） */
+  .cf-modal{position:fixed;inset:0;background:rgba(20,24,28,.45);display:flex;align-items:center;justify-content:center;z-index:1000;padding:20px}
+  .cf-modal[hidden]{display:none}
+  .cf-modal-card{background:#fff;border-radius:12px;max-width:760px;width:100%;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 14px 44px rgba(0,0,0,.24)}
+  .cf-modal-head{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid #eee}
+  .cf-modal-title{font-size:18px;margin:0;font-weight:600}
+  .cf-modal-close{border:0;background:transparent;font-size:22px;line-height:1;cursor:pointer;color:#777;padding:2px 6px}
+  .cf-modal-body{padding:14px 20px;overflow-y:auto}
+  .cf-modal-foot{padding:12px 20px;border-top:1px solid #eee;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+  .cf-btn{padding:8px 16px;border:1px solid #2f6f5e;background:#2f6f5e;color:#fff;border-radius:6px;font-size:13px;cursor:pointer;min-height:36px;margin:4px 4px 4px 0}
+  .cf-btn.ghost{background:#fff;color:#2f6f5e}
+  .cf-field{display:block;margin:10px 0;font-size:13px}
+  .cf-field>span{display:block;margin-bottom:4px;color:#555}
+  .cf-field input,.cf-field textarea,.cf-field select{width:100%;padding:8px 10px;border:1px solid #c9c9c9;border-radius:6px;font-size:13px;font-family:inherit;background:#fff}
+  .cf-sub{font-size:12.5px;color:#555;line-height:1.7}
+  .cf-table{border-collapse:collapse;width:100%;font-size:13px;margin-top:6px}
+  .cf-table th,.cf-table td{border:1px solid #d5d3ca;padding:6px 10px;text-align:left}
+  .cf-table th{background:#f1efe8}
+  .cf-empty{padding:12px;border:1px dashed #bbb;border-radius:6px;color:#555;font-size:13px}
+  .cf-h4{font-size:14px;margin:16px 0 6px}
+  .cf-live-head{font-size:13px;margin-bottom:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .cf-badge{background:#e8eefc;color:#1f4fa3;padding:2px 8px;border-radius:999px;font-size:12px}
+  .cf-badge.teacher{background:#fff1d6;color:#8a5a00}
+  .cf-live-list{max-height:190px;overflow:auto;border:1px solid #eee;border-radius:8px;padding:6px}
+  .cf-q-row,.cf-dm-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 4px;border-bottom:1px solid #f1f1f1;font-size:12.5px}
+  .cf-q-row:last-child,.cf-dm-row:last-child{border-bottom:0}
+  .cf-dm-nick{font-weight:600}
+  .cf-dm-text{flex:1}
+  .cf-q-card{border:1px solid #e2e0d8;border-radius:8px;padding:12px;margin:8px 0}
+  .cf-q-stem{font-weight:600;margin-bottom:8px;font-size:14px}
+  .cf-q-opt{display:block;width:100%;text-align:left;padding:10px 12px;margin:6px 0;border:1px solid #ccc;border-radius:8px;background:#fff;cursor:pointer;font-size:13px}
+  .cf-q-opt.picked{border-color:#2f6f5e;background:#E1F5EE;font-weight:600}
+  .cf-dock{position:fixed;right:18px;bottom:18px;z-index:900;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font-size:12px}
+  .cf-tools{display:flex;gap:6px;background:#fff;padding:6px;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.12)}
+  .cf-tools[hidden]{display:none}
+  .cf-tool{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid #ddd;background:#fff;border-radius:8px;padding:4px 8px;cursor:pointer;font-size:11px}
+  .cf-ico{font-weight:700}
+  .cf-toggle{display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;border:1px solid #cfd8d3;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.12);cursor:pointer;font-weight:600}
+  .cf-toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:8px 16px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:1200}
+  .cf-toast.show{opacity:1}
+  .cf-toast.warn{background:#A32D2D}
+</style>
+</head>
+<body>
+<header>
+  <h1>A4 云端全链路 mock 实测页</h1>
+  <p>本页加载<strong>真实</strong>的 <code>classflow-cloud.js</code> 与 <code>classflow.js</code>，只把最底层的云端 SDK（<code>WorkBuddyCloud.createWorkBuddyCloud</code>）替换为内存数据库 mock；不发起任何真实网络请求与写入。
+  测试通过真实界面点击完成：教师登录 → 发布 5 选项题 → 空统计 → 6 名学生逐一切换身份点选 → 教师查看统计 → 导出 CSV → 弹幕隐藏。
+  <strong>仅本页</strong>把轮询间隔由 2000ms 调成 60ms 以加速自动演示，生产配置未改动。</p>
+</header>
+<main>
+  <div class="mock-card">
+    <h2>运行</h2>
+    <p>手动操作：点击右下角 <code>CF ClassFlow</code> → <code>互</code>，教师口令 <code>isad-teacher-2026</code>，课堂号 <code>REG-04-MOCK</code>。</p>
+    <p><button type="button" class="mock-btn" id="mockRunAll">自动跑全链路</button></p>
+  </div>
+  <div class="mock-card">
+    <h2>结果</h2>
+    <div id="mockLog">尚未运行。</div>
+  </div>
+</main>
+
+<script>
+/* 0. 仅清理本测试源（127.0.0.1:8091 或 file://）下的 ClassFlow 键，避免旧身份干扰 */
+(function(){
+  try {
+    localStorage.removeItem("isad_classflow_live_identity_v1");
+    localStorage.removeItem("isad_classflow_answer_key_v1");
+  } catch(e){}
+  /* 捕获 CSV 导出：不依赖真实下载，读取 Blob 文本与下载文件名 */
+  window.__lastCsv = "";
+  window.__lastCsvBytesB64 = "";
+  window.__lastDownloadName = "";
+  var origCreate = URL.createObjectURL;
+  URL.createObjectURL = function(blob){
+    try {
+      if(blob && typeof blob.arrayBuffer === "function"){
+        blob.arrayBuffer().then(function(buf){
+          var bytes = new Uint8Array(buf), bin = "";
+          for(var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+          window.__lastCsvBytesB64 = btoa(bin);
+          /* ignoreBOM:true 保留 BOM 字符，按字节验证导出文件带 EF BB BF */
+          window.__lastCsv = new TextDecoder("utf-8", {ignoreBOM: true}).decode(bytes);
+        });
+      }
+    } catch(e){}
+    return origCreate.call(URL, blob);
+  };
+  var origClick = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function(){
+    if(this.download) window.__lastDownloadName = this.download;
+    return origClick.apply(this, arguments);
+  };
+})();
+</script>
+
+<script>
+/* 1. 云端 SDK 的本地 mock：只实现 classflow-cloud.js 用到的查询构造器子集
+      支持 from(table).insert(payload).select(cols)
+           from(table).select(cols).eq().gt().order({ascending}).limit()
+           from(table).update(payload).eq().select(cols)
+      另：select 任何表时若读取 answer_index，返回与线上一致的 42501 列权限错误，
+      用于守住「答案列不可读」这一安全边界（SEC-02）。 */
+(function(){
+  "use strict";
+  var tables = {cf_danmaku: [], cf_questions: [], cf_answers: []};
+  var seq = {cf_danmaku: 1, cf_questions: 101, cf_answers: 1};
+  var log = {queries: [], violations: []};
+
+  function nowIso(){ return new Date().toISOString(); }
+  function clone(o){ return JSON.parse(JSON.stringify(o)); }
+  function project(row, cols){
+    if(!cols) return clone(row);
+    var keys = String(cols).split(",").map(function(s){ return s.trim(); }).filter(Boolean);
+    var out = {};
+    keys.forEach(function(k){ out[k] = (k in row) ? row[k] : null; });
+    return out;
+  }
+  function match(row, filters){
+    for(var i = 0; i < filters.length; i++){
+      var f = filters[i];
+      if(f.op === "eq" && String(row[f.col]) !== String(f.val)) return false;
+      if(f.op === "gt" && !(Number(row[f.col]) > Number(f.val))) return false;
+    }
+    return true;
+  }
+  function Query(table, action, payload){
+    this.table = table;
+    this.action = action;
+    this.payload = payload;
+    this.cols = null;
+    this.filters = [];
+    this.orders = [];
+    this.limitN = null;
+  }
+  Query.prototype.select = function(cols){ this.cols = cols; return this; };
+  Query.prototype.eq = function(col, val){ this.filters.push({op:"eq", col:col, val:val}); return this; };
+  Query.prototype.gt = function(col, val){ this.filters.push({op:"gt", col:col, val:val}); return this; };
+  Query.prototype.order = function(col, opt){ this.orders.push({col:col, asc: !opt || opt.ascending !== false}); return this; };
+  Query.prototype.limit = function(n){ this.limitN = parseInt(n, 10); return this; };
+  Query.prototype._exec = function(){
+    var t = this.table;
+    if(!tables[t]){
+      log.violations.push("未知数据表：" + t);
+      return {error: {message: "relation " + t + " does not exist"}};
+    }
+    log.queries.push({table: t, action: this.action, select: this.cols || "", filters: clone(this.filters)});
+    if(this.action !== "insert" && /\banswer_index\b/.test(this.cols || "")){
+      log.violations.push("查询读取了 answer_index：" + t + " / " + this.cols);
+      return {error: {message: "permission denied for column answer_index (SQLSTATE 42501)"}};
+    }
+    var rows = tables[t];
+    if(this.action === "insert"){
+      var row = clone(this.payload || {});
+      row.id = seq[t]++;
+      if(!row.created_at) row.created_at = nowIso();
+      rows.push(row);
+      return {data: [project(row, this.cols)]};
+    }
+    if(this.action === "update"){
+      var updated = [];
+      rows.forEach(function(r){
+        if(match(r, this.filters)){
+          Object.keys(this.payload || {}).forEach(function(k){ r[k] = this.payload[k]; }, this);
+          updated.push(project(r, this.cols));
+        }
+      }, this);
+      return {data: updated};
+    }
+    var hit = rows.filter(function(r){ return match(r, this.filters); }, this).slice();
+    this.orders.forEach(function(o){
+      hit.sort(function(a, b){
+        var x = a[o.col], y = b[o.col];
+        if(typeof x === "number" && typeof y === "number") return o.asc ? x - y : y - x;
+        return o.asc ? String(x).localeCompare(String(y)) : String(y).localeCompare(String(x));
+      });
+    });
+    if(this.limitN != null) hit = hit.slice(0, this.limitN);
+    return {data: hit.map(function(r){ return project(r, this.cols); }, this)};
+  };
+  Query.prototype.then = function(onFulfilled, onRejected){
+    var self = this;
+    return Promise.resolve().then(function(){ return self._exec(); }).then(onFulfilled, onRejected);
+  };
+
+  window.WorkBuddyCloud = {
+    createWorkBuddyCloud: function(){
+      return {
+        database: {
+          from: function(table){
+            return {
+              select: function(cols){ return new Query(table, "select", null).select(cols); },
+              insert: function(payload){ return new Query(table, "insert", payload); },
+              update: function(payload){ return new Query(table, "update", payload); }
+            };
+          }
+        }
+      };
+    }
+  };
+
+  window.__mockCloud = {
+    tables: tables,
+    log: log,
+    reset: function(){
+      tables.cf_danmaku.length = 0;
+      tables.cf_questions.length = 0;
+      tables.cf_answers.length = 0;
+      seq = {cf_danmaku: 1, cf_questions: 101, cf_answers: 1};
+      log.queries.length = 0;
+      log.violations.length = 0;
+    },
+    snapshot: function(){
+      return {
+        counts: {danmaku: tables.cf_danmaku.length, questions: tables.cf_questions.length, answers: tables.cf_answers.length},
+        queries: clone(log.queries),
+        violations: clone(log.violations),
+        questions: clone(tables.cf_questions),
+        answers: clone(tables.cf_answers),
+        danmaku: clone(tables.cf_danmaku)
+      };
+    }
+  };
+})();
+</script>
+<script src="classflow-cloud.js"></script>
+<script src="classflow.js"></script>
+
+<script>
+/* 2. 全链路驱动：每一步都通过真实 UI 点击（界面元素来自 classflow.js 的渲染） */
+(function(){
+  "use strict";
+  var ROOM = "REG-04-MOCK";
+  var CODE = "isad-teacher-2026";
+  var STEM = "需求分析阶段的核心产出是什么？";
+  var OPTS = ["需求规格说明书", "项目计划", "测试报告", "用户手册", "会议纪要"];
+  var CORRECT = 4; /* E，第 5 项，用于覆盖 BUG-01 五选项不丢弃 */
+  var DM_TEXT = "老师，第五个选项是 E 吗？";
+  var STUDENTS = [
+    {name: "同学甲", choice: 0, dm: true},
+    {name: "同学乙", choice: 1},
+    {name: "同学丙", choice: 2},
+    {name: "同学丁", choice: 3},
+    {name: "同学戊", choice: 4},
+    {name: "同学己", choice: 4}
+  ];
+
+  var report = {assertions: [], steps: [], startedAt: new Date().toISOString()};
+  var currentStep = "";
+
+  function $(s){ return document.querySelector(s); }
+  function $$(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); }
+  function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  function waitFor(fn, desc, timeout){
+    timeout = timeout || 8000;
+    var start = Date.now();
+    return new Promise(function(resolve, reject){
+      (function tick(){
+        var v = false;
+        try { v = fn(); } catch(e){ v = false; }
+        if(v) return resolve(v);
+        if(Date.now() - start > timeout) return reject(new Error("等待超时：" + desc));
+        setTimeout(tick, 20);
+      })();
+    });
+  }
+  function setVal(sel, val){
+    var el = $(sel);
+    if(!el) throw new Error("找不到输入元素 " + sel);
+    el.value = val;
+    el.dispatchEvent(new Event("input", {bubbles: true}));
+    el.dispatchEvent(new Event("change", {bubbles: true}));
+  }
+  function click(sel){
+    var el = $(sel);
+    if(!el) throw new Error("找不到可点击元素 " + sel);
+    el.click();
+  }
+  function check(name, cond, detail){
+    report.assertions.push({step: currentStep, name: name, pass: !!cond, detail: detail || ""});
+    return !!cond;
+  }
+  function step(name, fn){
+    return function(){
+      currentStep = name;
+      var t0 = Date.now();
+      return Promise.resolve().then(fn).then(function(res){
+        report.steps.push({name: name, pass: true, ms: Date.now() - t0});
+        renderLog();
+        return res;
+      }).catch(function(e){
+        report.steps.push({name: name, pass: false, ms: Date.now() - t0, error: String(e && e.message || e)});
+        renderLog();
+        throw e;
+      });
+    };
+  }
+  function renderLog(){
+    var el = document.getElementById("mockLog");
+    if(!el) return;
+    var fails = report.assertions.filter(function(a){ return !a.pass; });
+    var html = '<div>步骤：' +
+      report.steps.map(function(s){
+        return '<span class="' + (s.pass ? "pass" : "fail") + '">' + (s.pass ? "✓ " : "✗ ") + s.name + " (" + s.ms + "ms)</span>";
+      }).join(" → ") + "</div>";
+    html += '<div style="margin-top:6px">断言 ' + report.assertions.length + " 条，失败 " + fails.length + " 条" +
+      (fails.length ? '：<span class="fail">' + fails.map(function(f){ return f.name; }).join("；") + "</span>" : "（全部通过）") + "</div>";
+    html += "<ul>" + report.assertions.map(function(a){
+      return '<li class="' + (a.pass ? "pass" : "fail") + '">' + (a.pass ? "✓ " : "✗ ") + a.name +
+        (a.detail ? ' <span style="color:#666;font-weight:400">' + a.detail + "</span>" : "") + "</li>";
+    }).join("") + "</ul>";
+    el.innerHTML = html;
+  }
+
+  async function enterAs(role, name){
+    click('[data-cf-modal="liveSwitch"]');
+    await waitFor(function(){ return $("#cfLiveRole"); }, "切换身份弹窗");
+    setVal("#cfLiveRole", role);
+    setVal("#cfLiveRoom", ROOM);
+    setVal("#cfLiveName", name);
+    if(role === "teacher") setVal("#cfTeacherCode", CODE);
+    click('.cf-modal-foot [data-cf-modal="liveEnter"]');
+    if(role === "teacher"){
+      await waitFor(function(){ return $("#cfQStem") && $("#cfQOpts"); }, "教师端面板");
+    }else{
+      await waitFor(function(){ return $("#cfLiveQuestion .cf-q-opt"); }, name + " 收到当前题目");
+    }
+  }
+
+  var api = {};
+
+  api.enterTeacher = step("教师登录进入课堂", async function(){
+    click("#cfToggle");
+    await waitFor(function(){ return !$("#cfTools").hidden; }, "悬浮工具展开");
+    click('#cfDock [data-cf="live"]');
+    await waitFor(function(){ return $("#cfLiveRole"); }, "进入课堂弹窗");
+    setVal("#cfLiveRole", "teacher");
+    setVal("#cfLiveRoom", ROOM);
+    setVal("#cfLiveName", "王老师");
+    await waitFor(function(){ return !$("#cfTeacherGate").hidden; }, "教师口令输入框显示");
+    setVal("#cfTeacherCode", CODE);
+    click('.cf-modal-foot [data-cf-modal="liveEnter"]');
+    await waitFor(function(){ return $("#cfQStem") && $("#cfQOpts"); }, "教师端面板");
+    var id = ClassFlowCloud.getIdentity();
+    check("身份为教师且课堂号写入", id && id.role === "teacher" && id.room === ROOM && id.nickname === "王老师", JSON.stringify(id));
+  });
+
+  api.publish = step("发布 5 选项题（答案 E）", async function(){
+    setVal("#cfQStem", STEM);
+    setVal("#cfQOpts", OPTS.join("\n"));
+    await sleep(30);
+    var ansSel = $("#cfQAnswer");
+    check("选项 5 行 → 正确答案下拉动态为 5 项", ansSel && ansSel.options.length === 5, "实际 " + (ansSel ? ansSel.options.length : 0) + " 项");
+    setVal("#cfQAnswer", String(CORRECT));
+    click('[data-cf-modal="livePublish"]');
+    await waitFor(function(){ return $('#cfLiveQuestionList [data-stats="101"]'); }, "已发布题目进入列表");
+    var q = window.__mockCloud.tables.cf_questions[0];
+    var opts = q ? JSON.parse(q.options) : [];
+    check("云端(mock)题目落库：id=101、5 选项、published=true、room 正确",
+      !!q && q.id === 101 && opts.length === 5 && opts[4] === OPTS[4] && q.published === true && q.room === ROOM,
+      q ? ("options=" + JSON.stringify(opts) + "，answer_index=" + q.answer_index) : "无数据");
+    var keyMap = {};
+    try { keyMap = JSON.parse(localStorage.getItem("isad_classflow_answer_key_v1") || "{}"); } catch(e){}
+    check("发布后答案序号仅缓存本机 localStorage（101→4）", String(keyMap["101"]) === String(CORRECT), "缓存=" + JSON.stringify(keyMap));
+    var listText = $("#cfLiveQuestionList").textContent;
+    check("教师端题目列表显示 #101 与题干", listText.indexOf("#101") > -1 && listText.indexOf(STEM) > -1);
+  });
+
+  api.emptyStats = step("无作答时查看统计（空状态）", async function(){
+    click('#cfLiveQuestionList [data-stats="101"]');
+    await waitFor(function(){
+      var t = $(".cf-modal-title");
+      return t && t.textContent === "答题统计" && /暂无作答/.test($(".cf-modal-body").textContent);
+    }, "统计空状态");
+    var body = $(".cf-modal-body").textContent;
+    check("空状态提示文案完整", /暂无作答/.test(body) && body.indexOf("题目 #101") > -1, body.replace(/\s+/g, " ").slice(0, 90));
+    check("空状态不渲染导出按钮", !$("#cfStatExport"));
+    check("空状态无 NaN", body.indexOf("NaN") === -1);
+  });
+
+  api.emptyStatsBack = step("从空统计返回教师端", async function(){
+    click('.cf-modal-foot [data-cf-modal="liveBack"]');
+    await waitFor(function(){ return $("#cfQStem"); }, "返回教师端");
+  });
+
+  api.answerOne = function(student){
+    return step("学生「" + student.name + "」作答 " + "ABCDE"[student.choice], async function(){
+      await enterAs("student", student.name);
+      var opts = $$("#cfLiveQuestion .cf-q-opt");
+      var labels = opts.map(function(b){ return b.textContent; });
+      check(student.name + " 收到 5 个选项按钮（A–E）", opts.length === 5, "实际 " + opts.length + " 个：" + labels.map(function(x){ return x.slice(0, 2); }).join(" "));
+      check(student.name + " 选项标签为 A.–E. 且无 undefined（第 5 项不省略）",
+        labels.length === 5 && labels[0].indexOf("A. " + OPTS[0]) === 0 && labels[4].indexOf("E. " + OPTS[4]) === 0 && labels.join("").indexOf("undefined") === -1,
+        labels[4]);
+      if(student.dm){
+        setVal("#cfLiveDmText", DM_TEXT);
+        click('[data-cf-modal="liveSend"]');
+        await waitFor(function(){ return window.__mockCloud.tables.cf_danmaku.length === 1; }, "弹幕入库");
+        check("学生弹幕经真实适配器写入 mock 云端", window.__mockCloud.tables.cf_danmaku[0].content === DM_TEXT && window.__mockCloud.tables.cf_danmaku[0].nickname === student.name);
+      }
+      var before = window.__mockCloud.tables.cf_answers.length;
+      var sel = '#cfLiveQuestion [data-answer="101:' + student.choice + '"]';
+      click(sel);
+      await waitFor(function(){
+        return window.__mockCloud.tables.cf_answers.length === before + 1 && $(sel) && $(sel).classList.contains("picked");
+      }, student.name + " 作答提交完成");
+      var row = window.__mockCloud.tables.cf_answers[window.__mockCloud.tables.cf_answers.length - 1];
+      check(student.name + " 提交的 choice 与点击一致且题目号为 101",
+        row.question_id === 101 && row.choice === student.choice && row.display_name === student.name && row.room === ROOM,
+        JSON.stringify(row));
+      check(student.name + " 对应选项按钮高亮 picked", $(sel).classList.contains("picked"));
+      var toastEl = document.querySelector(".cf-toast");
+      var toastText = toastEl ? toastEl.textContent : "";
+      check(student.name + " 提交提示显示选项字母而非 undefined", toastText === "已提交答案 " + "ABCDE"[student.choice], toastText);
+    });
+  };
+
+  api.teacherStats = step("教师查看答题统计", async function(){
+    await enterAs("teacher", "王老师");
+    await waitFor(function(){ return $('#cfLiveQuestionList [data-stats="101"]'); }, "教师端题目列表");
+    click('#cfLiveQuestionList [data-stats="101"]');
+    await waitFor(function(){
+      var t = $(".cf-modal-title");
+      return t && t.textContent === "答题统计" && $$(".cf-modal-body table.cf-table tbody tr").length === 5;
+    }, "统计表渲染");
+    var body = $(".cf-modal-body").textContent;
+    check("标题行显示题目 #101 与题干", body.indexOf("题目 #101") > -1 && body.indexOf(STEM) > -1);
+    check("提交与有效作答均为 6 份、无越界", body.indexOf("共提交 6 份 · 有效作答 6 份") > -1 && body.indexOf("越界") === -1);
+    var rows = $$(".cf-modal-body table.cf-table tbody tr").map(function(tr){
+      return Array.prototype.slice.call(tr.children).map(function(td){ return td.textContent.trim(); });
+    });
+    var expected = [
+      ["A", OPTS[0], "1", "16.7%", ""],
+      ["B", OPTS[1], "1", "16.7%", ""],
+      ["C", OPTS[2], "1", "16.7%", ""],
+      ["D", OPTS[3], "1", "16.7%", ""],
+      ["E", OPTS[4], "2", "33.3%", "✓"]
+    ];
+    check("五选项逐行人数/占比/正确答案标记正确（含 E 2 人）", JSON.stringify(rows) === JSON.stringify(expected), JSON.stringify(rows));
+    check("正确率显示 33.3%（答对 2 / 有效 6 份）", body.indexOf("正确率：33.3%（答对 2 / 有效 6 份）") > -1);
+    check("E 行高亮为正确答案", /E1F5EE/.test($$(".cf-modal-body table.cf-table tbody tr")[4].getAttribute("style") || ""));
+    check("正确答案下拉回显为 E（value=4），选项为「未设定」+ A–E 共 6 项", $("#cfStatKey") && $("#cfStatKey").value === "4" && $("#cfStatKey").options.length === 6);
+    check("导出 CSV 按钮可见", !!$("#cfStatExport") && $("#cfStatExport").textContent.indexOf("导出 CSV") > -1);
+    check("统计页无 NaN", body.indexOf("NaN") === -1);
+  });
+
+  api.exportCsv = step("导出答题统计 CSV", async function(){
+    window.__lastCsv = "";
+    window.__lastCsvBytesB64 = "";
+    window.__lastDownloadName = "";
+    click("#cfStatExport");
+    await waitFor(function(){ return window.__lastCsv && window.__lastCsvBytesB64 && window.__lastDownloadName; }, "CSV 字节与下载名捕获");
+    var csv = window.__lastCsv;
+    var name = window.__lastDownloadName;
+    check("下载文件名格式为 答题统计_题101_YYYY-MM-DD.csv", /^答题统计_题101_\d{4}-\d{2}-\d{2}\.csv$/.test(name), name);
+    check("CSV 以 BOM 开头（Excel 中文不乱码）", csv.charCodeAt(0) === 0xFEFF, "首字符 U+" + csv.charCodeAt(0).toString(16));
+    check("CSV 含题号/题干/正确率与 5 个选项行",
+      csv.indexOf("题目号,101") > -1 && csv.indexOf("题干," + STEM) > -1 && csv.indexOf("正确率(%),33.3") > -1 &&
+      csv.indexOf("E,会议纪要,2,33.3,是") > -1 && csv.indexOf("A,需求规格说明书,1,16.7,") > -1,
+      csv.split("\r\n").slice(0, 5).join(" | "));
+    check("CSV 无 NaN/undefined", csv.indexOf("NaN") === -1 && csv.indexOf("undefined") === -1);
+  });
+
+  api.hideDanmaku = step("教师端查看并隐藏弹幕", async function(){
+    click('.cf-modal-foot [data-cf-modal="liveBack"]');
+    await waitFor(function(){ return $("#cfLiveDmList") && $('#cfLiveDmList [data-hide="1"]'); }, "教师端弹幕列表出现");
+    var rowText = $('#cfLiveDmList [data-hide="1"]').parentNode.textContent;
+    check("教师端弹幕列表显示 同学甲 与弹幕内容", rowText.indexOf("同学甲") > -1 && rowText.indexOf(DM_TEXT) > -1, rowText.trim());
+    click('#cfLiveDmList [data-hide="1"]');
+    await waitFor(function(){
+      return window.__mockCloud.tables.cf_danmaku[0].visible === false && $("#cfLiveDmList .cf-dm-hidden");
+    }, "弹幕隐藏生效");
+    check("隐藏后 mock 云端 visible=false 且列表显示「已隐藏」", window.__mockCloud.tables.cf_danmaku[0].visible === false && $("#cfLiveDmList").textContent.indexOf("已隐藏") > -1);
+  });
+
+  api.audit = step("全链路审计（查询日志/表数据/安全边界）", async function(){
+    var snap = window.__mockCloud.snapshot();
+    check("mock 表数据：题目 1、作答 6、弹幕 1", snap.counts.questions === 1 && snap.counts.answers === 6 && snap.counts.danmaku === 1, JSON.stringify(snap.counts));
+    var bad = snap.queries.filter(function(q){
+      return q.action !== "insert" && /\banswer_index\b/.test(q.select || "");
+    });
+    check("全链路无任何查询读取 answer_index 列（列级权限未被削弱）", bad.length === 0, "共 " + snap.queries.length + " 次查询");
+    check("mock 未记录任何权限/表访问违规", snap.violations.length === 0, snap.violations.join("；"));
+    var names = snap.answers.map(function(a){ return a.display_name; });
+    var choices = snap.answers.map(function(a){ return a.choice; });
+    check("6 份作答的姓名与选项序列与场景一致", JSON.stringify(names) === JSON.stringify(STUDENTS.map(function(s){ return s.name; })) &&
+      JSON.stringify(choices) === JSON.stringify(STUDENTS.map(function(s){ return s.choice; })), JSON.stringify(choices));
+    check("所有作答与题目均归属课堂 " + ROOM, snap.questions.concat(snap.answers).every(function(r){ return r.room === ROOM; }));
+    check("全部写操作仅限三类表，无 update/delete 误写题目与作答",
+      snap.queries.every(function(q){ return ["cf_danmaku", "cf_questions", "cf_answers"].indexOf(q.table) > -1; }) &&
+      snap.queries.filter(function(q){ return q.action === "update"; }).length === 1);
+  });
+
+  api.getReport = function(){
+    return {
+      assertions: report.assertions,
+      steps: report.steps,
+      passed: report.assertions.filter(function(a){ return a.pass; }).length,
+      failed: report.assertions.filter(function(a){ return !a.pass; }).length,
+      mock: window.__mockCloud.snapshot(),
+      csv: window.__lastCsv,
+      csvBytesB64: window.__lastCsvBytesB64,
+      csvName: window.__lastDownloadName,
+      identity: ClassFlowCloud.getIdentity(),
+      answerKey: localStorage.getItem("isad_classflow_answer_key_v1")
+    };
+  };
+
+  api.runAll = async function(){
+    report.steps.length = 0;
+    report.assertions.length = 0;
+    report.startedAt = new Date().toISOString();
+    window.__mockCloud.reset();
+    await api.enterTeacher();
+    await api.publish();
+    await api.emptyStats();
+    await api.emptyStatsBack();
+    for(var i = 0; i < STUDENTS.length; i++) await api.answerOne(STUDENTS[i])();
+    await api.teacherStats();
+    await api.exportCsv();
+    await api.hideDanmaku();
+    await api.audit();
+    renderLog();
+    return api.getReport();
+  };
+  api.students = STUDENTS;
+
+  document.addEventListener("DOMContentLoaded", function(){
+    setTimeout(function(){
+      window.ClassFlowCloud.config.pollMs = 60; /* 仅本测试页加速轮询，生产为 2000ms */
+      window.__liveMock = api;
+      document.getElementById("mockRunAll").addEventListener("click", function(){
+        var btn = this;
+        btn.disabled = true;
+        api.runAll().then(function(r){ btn.disabled = false; }, function(e){
+          btn.disabled = false;
+          var el = document.getElementById("mockLog");
+          el.innerHTML += '<div class="fail" style="margin-top:6px">运行中止：' + e.message + "</div>";
+        });
+      });
+    }, 30);
+  });
+})();
+</script>
+</body>
+</html>

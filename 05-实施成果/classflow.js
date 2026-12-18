@@ -1056,6 +1056,7 @@
     if(!id || !hasCloud()) return;
     state.live.lastDm = 0;
     state.live.lastQ = 0;
+    state.live.currentQ = 0; /* 切换身份后需重新渲染当前题目，否则同一台设备演示时后续学生看不到题 */
     state.live.dmStop = cloud().poll(function(){
       return cloud().fetchDanmaku(state.live.lastDm).then(function(rows){
         if(!rows.length) return;
@@ -1370,7 +1371,7 @@
     var opts = parseOptions(q.options);
     box.innerHTML = '<div class="cf-q-stem">#' + q.id + " " + esc(q.stem) + "</div>" +
       opts.map(function(o, i){
-        return '<button type="button" class="cf-q-opt" data-answer="' + q.id + ":" + i + '">' + "ABCD"[i] + ". " + esc(o) + "</button>";
+        return '<button type="button" class="cf-q-opt" data-answer="' + q.id + ":" + i + '">' + optionLabel(i) + ". " + esc(o) + "</button>";
       }).join("");
     var mb = state.modal && state.modal.querySelector(".cf-modal-body");
     if(!mb) return;
@@ -1379,7 +1380,7 @@
       if(!b) return;
       var parts = b.getAttribute("data-answer").split(":");
       cloud().submitAnswer(parts[0], parts[1]).then(function(){
-        toast("已提交答案 " + "ABCD"[parseInt(parts[1], 10)]);
+        toast("已提交答案 " + optionLabel(parseInt(parts[1], 10)));
         Array.prototype.forEach.call(box.querySelectorAll(".cf-q-opt"), function(x){ x.classList.remove("picked"); });
         b.classList.add("picked");
       }).catch(function(err){ toast(err.message, "warn"); });

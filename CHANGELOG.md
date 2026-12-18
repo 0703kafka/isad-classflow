@@ -150,3 +150,41 @@ v1.0 的考勤只存 `localStorage`，换设备即丢失；弹幕与答卷停留
 ### 尚未验证的部分（须补充）
 - 「写入本地目录」需在真实浏览器中由本人授权目录后实测；无头模式不触发目录选择器。
 - 归档后的 `git commit / push` 需本人在自建仓库执行，执行后方视为数据真正入仓。
+
+---
+
+## [0.3.1] A4 云端全链路 mock 补测（含两处缺陷修复）
+
+### 改动文件
+- `classflow.js`：2 处缺陷修复（`startLiveSync()` 1 行；`showIncomingQuestion()` 2 行）
+- 新增 `test-live-mock.html`：真实 `classflow-cloud.js` + 真实 `classflow.js`，仅底层 `WorkBuddyCloud` SDK 替换为带查询构造器的内存 mock
+- 新增 `run-live-mock.js`：Node 起静态服务 + Edge 无头 + CDP 驱动真实 UI 并采集断言、截图、CSV
+- `06-测试报告.md`：补 §4.5、UI-04 / UI-05、BUG-05 / BUG-06，修正用例计数与回归状态
+- `05-实施成果/`：新增 `live-mock-01..05.png`、`云端mock验证输出.txt`、`答题统计_题101_全链路mock.csv` 及两份测试脚本副本
+
+### 改动原因
+D6 此前只对 A4 的统计渲染做了只读 mock（`test-stats.html` 直接喂 `fetchAnswers` 结果），未覆盖「发布题目 → 学生作答 → 教师统计 → 导出 CSV」的适配器与界面接力。本次用本地 mock 补齐全链路，过程中暴露两处真实缺陷：
+
+| 编号 | 缺陷 | 根因 | 修复 |
+| --- | --- | --- | --- |
+| BUG-05 | 同一台设备切换身份后，第 2 名学生收不到当前题，面板停在「等待教师发布题目…」 | `showIncomingQuestion()` 以 `state.live.currentQ` 判重，切身份时未重置 | `startLiveSync()` 中 `state.live.currentQ = 0` |
+| BUG-06 | 五选项题学生端第 5 项显示 `undefined. 会议纪要`，提交提示「已提交答案 undefined」 | 学生端模板仍硬编码 `"ABCD"[i]` 与 `"ABCD"[choice]`，第 5 项越界 | 改为 `optionLabel(i)` 生成字母与提示 |
+
+### 实现方式
+1. **mock 只换最底层**：`WorkBuddyCloud.createWorkBuddyCloud` 返回 `database.from(table)` 内存查询构造器，支持 `insert().select()`、`select().eq().gt().order().limit()`、`update().eq().select()`，按 `classflow-cloud.js` 现有调用面逐一实现；`classflow-cloud.js` 与 `classflow.js` 均未加测试后门。
+2. **权限边界照线上模拟**：任何 `select` 读取 `answer_index` 时返回 `permission denied for column answer_index (SQLSTATE 42501)` 并记违规，防止回归悄悄削弱答案列隔离。
+3. **真实 UI 点击**：CDP 逐步点击悬浮条、进入课堂弹窗、发布按钮、学生选项按钮、答题统计、导出 CSV、隐藏弹幕；仅将测试页轮询间隔 2000ms 调为 60ms 加速。
+4. **CSV 按原始字节验证**：拦截 `URL.createObjectURL` 的 Blob，以 `arrayBuffer()` 取字节核对 `EF BB BF` 与全文；落盘 `答题统计_题101_全链路mock.csv`。
+
+### 验证命令与结果
+| 验证 | 结果 |
+| --- | --- |
+| `node --check classflow.js` / `node --check classflow-cloud.js` | 通过 |
+| `node test-roster.js` | 20 条全部通过（回归未受两处修复影响） |
+| `node run-live-mock.js` | 14 步、63 条断言全部通过；`云端mock验证输出.txt`、`live-mock-01..05.png` |
+
+链路覆盖：教师发布 5 选项题（答案 E）→ 空统计（暂无作答、无导出按钮、无 NaN）→ 6 名学生切换身份点选 A/B/C/D/E/E → 统计 1/1/1/1/2、正确率 33.3%、E 高亮 → CSV 逐字节一致 → 学生弹幕入库、教师端隐藏（REG-04）→ 查询日志零读取 `answer_index`。
+
+### 尚未验证的部分（须补充）
+- 真实云端（网络、RLS、真实 42501、并发）仍需教师发放测试课堂号实测；SEC-02 与 REG-04 的真实环境状态保持「待测试课堂号」。
+- Excel 实际打开 CSV 的人工复核仍待完成。
